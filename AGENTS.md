@@ -47,6 +47,19 @@ Each entry has `step` (int), `type` and `latency_ms`:
 - `token_usage` with `prompt_tokens` and `output_tokens`
 - `final` with `text`
 
+## Failure policy
+
+- A tool exception is caught inside the loop, returned to the model as an error object, and the
+  run continues.
+- PubMed 429 and 503 responses are retried with backoff; persistent failure surfaces as
+  `PubMedError`.
+- An exhausted step budget triggers one final tool-free generation pass, then a safe fallback
+  message.
+- If the model key is absent the run fails fast with `AgentError`, which the API reports as
+  HTTP 502.
+- Search that finds nothing returns an empty result set, and the agent must say the evidence
+  could not be retrieved rather than inventing studies.
+
 ## Conventions
 
 - Python 3.11+, type hints everywhere; avoid `Any` in public signatures unless unavoidable.
