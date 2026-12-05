@@ -1,0 +1,11 @@
+# Secrets & local user data
+.env
+memory.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
