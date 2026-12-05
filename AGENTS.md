@@ -33,3 +33,16 @@ Instructions for anyone (or any AI coding session) touching this repo.
   or `flag_issue`. It appends to `memory.json` (last 200 entries, atomic replace).
 - `load_preferences()` returns the stored entries, newest last, and never raises when the file
   is missing or corrupt.
+
+Tool return values must stay JSON-serialisable: they travel back to Gemini inside a
+`FunctionResponse` and are rendered in the UI.
+
+## Trace contract
+
+Each entry has `step` (int), `type` and `latency_ms`:
+
+- `thought` with `text`
+- `tool_call` with `tool` and `args`
+- `tool_output` with `tool`, `output` and `ok`
+- `token_usage` with `prompt_tokens` and `output_tokens`
+- `final` with `text`
