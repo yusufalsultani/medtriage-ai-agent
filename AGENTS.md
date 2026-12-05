@@ -19,3 +19,17 @@ Instructions for anyone (or any AI coding session) touching this repo.
    dependencies.
 6. **Public schema stability.** `POST /api/research` returns `brief`, `trace`, `tokens` and
    `latency_ms`. `POST /api/feedback` returns `ok` and `message`. The frontend depends on these.
+
+## Tool contracts (tools.py)
+
+- `search_pubmed(query, max_results=3)` returns a list of dicts with `pmid`, `title`,
+  `pub_date`, `journal`, `abstract` (truncated to 1,500 characters), `abstract_truncated`
+  and `url`. It returns an empty list when nothing matches and raises `PubMedError` when
+  PubMed is unreachable or rate limiting persists.
+- `verify_citations(draft_brief, source_abstracts)` returns a dict with `status` (`verified`,
+  `needs_review` or `unchecked`), `summary`, `checked_numbers`, `unsupported_numbers` and
+  `flagged_sentences`.
+- `save_feedback(query, rating, note)` returns a status string. The rating must be `accurate`
+  or `flag_issue`. It appends to `memory.json` (last 200 entries, atomic replace).
+- `load_preferences()` returns the stored entries, newest last, and never raises when the file
+  is missing or corrupt.
