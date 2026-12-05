@@ -1,6 +1,21 @@
-# AGENTS.md
+# AGENTS.md - MedTriage Agent
 
-Rules for this repository.
+Instructions for anyone (or any AI coding session) touching this repo.
+
+## Non-negotiable architecture rules
 
 1. **No agent frameworks.** Do not add LangChain, LlamaIndex, CrewAI, AutoGen, PydanticAI,
    the OpenAI Agents SDK, smolagents or similar. The agent is the while loop in `agent.py`.
+2. **The loop stays explicit.** `run_agent()` must keep `MAX_STEPS = 5`, a hand-built
+   `contents: list[types.Content]` history, explicit inspection of `response.function_calls`,
+   manual dispatch through `TOOL_IMPL`, and `FunctionResponse` parts appended as a user turn.
+3. **Automatic function calling stays disabled.** Build the config the way `agent.py` does:
+   pass the `automatic_function_calling` option with `disable=True`. Never let the SDK execute
+   tools; the loop must own execution so the trace and step cap stay truthful.
+4. **Model:** `gemini-2.5-flash` through the official `google-genai` SDK. The name comes from
+   `GEMINI_MODEL` with that default - do not silently swap providers.
+5. **Stack stays light:** FastAPI, Pydantic, httpx and python-dotenv, plus one static
+   `static/index.html`. No React or Node build step, no bundler, no CSS framework, no CDN
+   dependencies.
+6. **Public schema stability.** `POST /api/research` returns `brief`, `trace`, `tokens` and
+   `latency_ms`. `POST /api/feedback` returns `ok` and `message`. The frontend depends on these.
