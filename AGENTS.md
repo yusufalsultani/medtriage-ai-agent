@@ -46,3 +46,10 @@ Each entry has `step` (int), `type` and `latency_ms`:
 - `tool_output` with `tool`, `output` and `ok`
 - `token_usage` with `prompt_tokens` and `output_tokens`
 - `final` with `text`
+
+## Conventions
+
+- Python 3.11+, type hints everywhere; avoid `Any` in public signatures unless unavoidable.
+- Local data and virtual environments stay out of git (the ignore file covers them).
+- If you change behaviour, add an entry to `DEVLOG.md`.
+- Run a compile check and an import check before committing.
