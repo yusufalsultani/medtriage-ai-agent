@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MedTriage Agent — Clinical Literature Triage</title>
+<style>
+  :root {
+    --bg: #080c11;
+    --panel: #0f161d;
+    --panel-2: #131c25;
+    --border: #1f2c38;
+    --text: #e6edf3;
+    --muted: #8b9bab;
+    --accent: #2dd4bf;
+    --accent-soft: rgba(45, 212, 191, 0.12);
+    --blue: #60a5fa;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --green: #4ade80;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(80rem 40rem at 50% -20%, #12302e 0%, var(--bg) 55%) no-repeat, var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 20px 64px; }
+
+  header .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--accent);
+    border: 1px solid rgba(45, 212, 191, 0.3);
+    background: var(--accent-soft);
+    padding: 5px 11px; border-radius: 999px;
+  }
+  header .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  h1 { font-size: clamp(26px, 4.6vw, 40px); line-height: 1.12; margin: 18px 0 10px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .lede { color: var(--muted); max-width: 660px; margin: 0 0 10px; font-size: 15px; }
+  .meta { font-family: var(--mono); font-size: 11.5px; color: #6f8292; display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; }
+
+  .card {
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  form { margin: 26px 0 0; padding: 18px; }
+  .field-label {
+    display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+  }
+  input[type="text"] {
+    width: 100%; padding: 14px 15px; font-size: 16px; color: var(--text);
+    background: #080d12; border: 1px solid var(--border); border-radius: 10px;
+    outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input[type="text"]::placeholder { color: #5c6d7c; }
+  input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.15); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 14px; }
+  .segmented { display: inline-flex; background: #080d12; border: 1px solid var(--border); border-radius: 10px; padding: 4px; gap: 4px; }
+  .segmented button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 13.5px; font-weight: 600; padding: 8px 14px; border-radius: 7px;
+    cursor: pointer; transition: background 0.15s, color 0.15s;
+  }
+  .segmented button:hover { color: var(--text); }
+  .segmented button.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(45, 212, 191, 0.35); }
+  .run-btn {
+    margin-left: auto; appearance: none; border: 0; cursor: pointer;
+    background: var(--accent); color: #04211f; font-weight: 700; font-size: 14.5px;
+    padding: 12px 22px; border-radius: 10px; transition: transform 0.1s, filter 0.15s;
+  }
+  .run-btn:hover { filter: brightness(1.08); }
+  .run-btn:active { transform: translateY(1px); }
+  .run-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .hint { font-size: 12px; color: #6f8292; margin-top: 12px; }
+  .hint code { font-family: var(--mono); color: #9fb3c3; }
+
+  .status { margin-top: 18px; font-size: 13.5px; color: var(--muted); min-height: 20px; display: flex; align-items: center; gap: 9px; }
+  .status.error { color: var(--red); }
+  .spinner {
+    width: 14px; height: 14px; border-radius: 50%; flex: 0 0 auto;
+    border: 2px solid rgba(45,212,191,0.25); border-top-color: var(--accent);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 18px; margin-top: 22px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel { padding: 18px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .panel-head h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0; font-weight: 700; }
+  .pill { font-family: var(--mono); font-size: 10.5px; color: #7f93a4; border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+
+  /* Trace */
+  .trace { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 12.5px; }
+  .trace li { position: relative; padding: 0 0 14px 20px; border-left: 1px solid #1b2833; }
+  .trace li:last-child { border-left-color: transparent; padding-bottom: 0; }
+  .trace li::before {
+    content: ""; position: absolute; left: -4.5px; top: 5px; width: 8px; height: 8px;
+    border-radius: 50%; background: #24333f; border: 1px solid #314554;
+  }
+  .trace li.thought::before { background: var(--blue); border-color: var(--blue); }
+  .trace li.tool_call::before { background: var(--amber); border-color: var(--amber); }
+  .trace li.tool_output::before { background: var(--accent); border-color: var(--accent); }
+  .trace li.token_usage::before { background: transparent; border-color: #3d5364; }
+  .trace li.final::before { background: var(--green); border-color: var(--green); }
+  .trace .t-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: var(--muted); font-size: 11px; }
+  .trace .t-tag { font-weight: 700; letter-spacing: 0.05em; }
+  .thought .t-tag { color: var(--blue); }
+  .tool_call .t-tag { color: var(--amber); }
+  .tool_output .t-tag { color: var(--accent); }
+  .token_usage .t-tag { color: #7f93a4; }
+  .final .t-tag { color: var(--green); }
+  .trace .t-body { color: #cbd8e3; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+  .trace .t-body.dim { color: #8ea3b4; }
+  .trace .t-body pre {
+    margin: 6px 0 0; padding: 10px; background: #070c11; border: 1px solid #18242e;
+    border-radius: 8px; overflow-x: auto; font-size: 11.5px; color: #a9c1d4;
+  }
+  .empty { color: #64798a; font-size: 13px; font-family: var(--mono); padding: 6px 0 2px; }
+
+  /* Brief */
+  .brief { font-size: 14.5px; color: #dbe6ef; }
+  .brief h2 { font-size: 15px; margin: 20px 0 8px; color: var(--accent); letter-spacing: -0.01em; }
+  .brief h2:first-child { margin-top: 0; }
+  .brief h3 { font-size: 14px; margin: 16px 0 6px; color: #cfe3ef; }
+  .brief p { margin: 0 0 11px; }
+  .brief ul { margin: 0 0 12px; padding-left: 20px; }
+  .brief li { margin-bottom: 6px; }
+  .brief strong { color: #fff; }
+  .brief code { font-family: var(--mono); font-size: 12.5px; background: #0a1117; padding: 1px 5px; border-radius: 5px; color: var(--accent); }
+  .brief em { color: #a9becd; }
+  .brief .skeleton { height: 12px; border-radius: 6px; background: linear-gradient(90deg, #16222c, #1f303c, #16222c); background-size: 200% 100%; animation: shimmer 1.4s infinite; margin-bottom: 12px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .run-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .stat { font-family: var(--mono); font-size: 11px; color: #90a5b6; background: #0a1117; border: 1px solid #18242e; border-radius: 7px; padding: 4px 9px; }
+
+  /* Feedback */
+  .feedback { margin-top: 18px; padding: 18px; }
+  .feedback-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .fb-btn {
+    appearance: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+    padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: #0a1117; color: var(--muted); transition: all 0.15s;
+  }
+  .fb-btn:hover { color: var(--text); border-color: #314554; }
+  .fb-btn[data-rating="accurate"].active { color: var(--green); border-color: rgba(74, 222, 128, 0.5); background: rgba(74, 222, 128, 0.1); }
+  .fb-btn[data-rating="flag_issue"].active { color: var(--red); border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.1); }
+  .feedback textarea {
+    width: 100%; margin-top: 12px; min-height: 66px; resize: vertical;
+    background: #080d12; color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font: inherit; font-size: 13.5px; outline: none;
+  }
+  .feedback textarea:focus { border-color: var(--accent); }
+  .feedback-footer { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 10px; }
+  .save-btn {
+    appearance: none; border: 0; cursor: pointer; background: #1c2c38; color: var(--text);
+    font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 16px; border-radius: 9px;
+  }
+  .save-btn:hover { background: #24394a; }
+  .save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .fb-note { font-size: 12.5px; color: var(--muted); }
+  .fb-note.ok { color: var(--green); }
+  .fb-note.err { color: var(--red); }
+
+  footer { margin-top: 34px; font-size: 12px; color: #5f7484; font-family: var(--mono); line-height: 1.8; }
+  footer a { color: #8aa6b8; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow"><span class="dot"></span>Evidence-grounded triage</span>
+    <h1>MedTriage <span>Agent</span></h1>
+    <p class="lede">
+      Enter a drug, mechanism or disease topic. The agent searches PubMed, drafts a brief,
+      verifies its own numbers against the abstracts, and shows every reasoning step along the way.
+    </p>
+    <div class="meta">
+      <span>gemini-2.5-flash</span>
+      <span>manual ReAct · max 5 steps</span>
+      <span>PubMed E-utilities</span>
+      <span>no agent framework</span>
+    </div>
+  </header>
+
+  <form id="research-form" class="card" autocomplete="off">
+    <label class="field-label" for="query">Research topic</label>
+    <input id="query" type="text" maxlength="400" placeholder="e.g. GLP-1 cardiovascular outcomes" required />
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="Output mode">
+        <button type="button" data-mode="business" class="active">Business Brief</button>
+        <button type="button" data-mode="clinical">Clinical Summary</button>
+      </div>
+      <button type="submit" class="run-btn" id="run-btn">Run agent</button>
+    </div>
+    <p class="hint">Try <code>tirzepatide heart failure</code>, <code>semaglutide obesity</code> or <code>CAR-T solid tumors</code>.</p>
+  </form>
+
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="card panel">
+      <div class="panel-head">
+        <h2>Agent trace</h2>
+        <span class="pill" id="trace-count">0 steps</span>
+      </div>
+      <ol class="trace" id="trace">
+        <li class="empty">Trace appears here: thoughts, tool calls, tool outputs and token usage.</li>
+      </ol>
+    </section>
+
+    <section class="card panel">
+      <div class="panel-head">
+        <h2 id="brief-heading">Verified brief</h2>
+        <span class="pill" id="mode-pill">business</span>
+      </div>
+      <div class="brief" id="brief">
+        <p class="empty" style="font-family: var(--mono); font-size: 12.5px;">
+          No brief yet. Pick a mode and run the agent.
+        </p>
+      </div>
+      <div class="run-meta hidden" id="run-meta">
+        <span class="stat" id="stat-tokens">tokens: —</span>
+        <span class="stat" id="stat-latency">latency: —</span>
+        <span class="stat" id="stat-steps">steps: —</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card feedback" id="feedback-card">
+    <div class="panel-head" style="margin-bottom: 10px;">
+      <h2>Feedback</h2>
+      <span class="pill">writes to memory.json</span>
+    </div>
+    <div class="feedback-row">
+      <button type="button" class="fb-btn" data-rating="accurate">Accurate</button>
+      <button type="button" class="fb-btn" data-rating="flag_issue">Flag an issue</button>
+      <span class="fb-note" id="fb-note">Saved preferences are injected into future runs.</span>
+    </div>
+    <textarea id="fb-text" maxlength="1000" placeholder="Optional note, e.g. 'Keep bullets under 15 words' or 'Phase 2 sample size was wrong'."></textarea>
+    <div class="feedback-footer">
+      <button type="button" class="save-btn" id="fb-save" disabled>Save feedback</button>
+      <span class="fb-note" id="fb-result"></span>
+    </div>
+  </section>
+
+  <footer>
+    Educational demo · not medical advice. Verify every figure against the primary publication.<br />
+    PubMed data via NCBI E-utilities · agent loop implemented by hand in <span style="color:#8aa6b8">agent.py</span>.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById("research-form");
+  const queryInput = document.getElementById("query");
+  const runBtn = document.getElementById("run-btn");
+  const statusEl = document.getElementById("status");
+  const traceEl = document.getElementById("trace");
+  const traceCount = document.getElementById("trace-count");
+  const briefEl = document.getElementById("brief");
+  const briefHeading = document.getElementById("brief-heading");
+  const modePill = document.getElementById("mode-pill");
+  const runMeta = document.getElementById("run-meta");
+  const statTokens = document.getElementById("stat-tokens");
+  const statLatency = document.getElementById("stat-latency");
+  const statSteps = document.getElementById("stat-steps");
+  const fbButtons = [...document.querySelectorAll(".fb-btn")];
+  const fbText = document.getElementById("fb-text");
+  const fbSave = document.getElementById("fb-save");
+  const fbResult = document.getElementById("fb-result");
+  const fbNote = document.getElementById("fb-note");
+
+  let mode = "business";
+  let busy = false;
+  let lastQuery = "";
+  let rating = null;
+
+  const escapeHtml = (str) =>
+    String(str ?? "").replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[ch]));
+
+  const inline = (text) =>
+    escapeHtml(text)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*]+)\*/g, "$1<em>$2</em>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+  // Minimal markdown renderer: headings, bullets, bold, italics, code.
+  function renderMarkdown(md) {
+    const lines = String(md || "").replace(/\r/g, "").split("\n");
+    let html = "";
+    let listOpen = false;
+    let para = [];
+
+    const flushPara = () => {
+      if (para.length) {
+        html += `<p>${inline(para.join(" "))}</p>`;
+        para = [];
+      }
+    };
+    const closeList = () => {
+      if (listOpen) { html += "</ul>"; listOpen = false; }
+    };
+
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      const trimmed = line.trim();
+      if (!trimmed) { flushPara(); closeList(); continue; }
+      const heading = trimmed.match(/^(#{1,4})\s+(.*)$/);
+      if (heading) {
+        flushPara(); closeList();
+        const level = Math.min(4, heading[1].length);
+        html += `<h${level}>${inline(heading[2])}</h${level}>`;
+        continue;
+      }
+      const bullet = trimmed.match(/^[-*•]\s+(.*)$/);
+      if (bullet) {
+        flushPara();
+        if (!listOpen) { html += "<ul>"; listOpen = true; }
+        html += `<li>${inline(bullet[1])}</li>`;
+        continue;
+      }
+      closeList();
+      para.push(trimmed);
+    }
+    flushPara(); closeList();
+    return html || '<p class="empty">The agent returned an empty brief.</p>';
+  }
+
+  const fmt = (n) => new Intl.NumberFormat("en-US").format(Number(n) || 0);
+
+  function setStatus(text, { spinner = false, error = false } = {}) {
+    statusEl.className = "status" + (error ? " error" : "");
+    statusEl.innerHTML = "";
+    if (spinner) {
+      const s = document.createElement("span");
+      s.className = "spinner";
+      statusEl.appendChild(s);
+    }
+    const span = document.createElement("span");
+    span.textContent = text;
+    statusEl.appendChild(span);
+  }
+
+  function renderTrace(trace) {
+    traceEl.innerHTML = "";
+    if (!Array.isArray(trace) || !trace.length) {
+      traceEl.innerHTML = '<li class="empty">No trace was returned.</li>';
+      traceCount.textContent = "0 steps";
+      return;
+    }
+
+    const stepCount = new Set(trace.map((entry) => entry.step)).size;
+    traceCount.textContent = `${stepCount} step${stepCount === 1 ? "" : "s"}`;
+
+    const labels = {
+      thought: "thought",
+      tool_call: "tool_call",
+      tool_output: "tool_output",
+      token_usage: "token_usage",
+      final: "final",
+    };
+
+    for (const entry of trace) {
+      const li = document.createElement("li");
+      li.className = entry.type || "thought";
+
+      const head = document.createElement("div");
+      head.className = "t-head";
+      const tag = document.createElement("span");
+      tag.className = "t-tag";
+      tag.textContent = (labels[entry.type] || entry.type || "step").toUpperCase();
+      head.appendChild(tag);
+
+      const stepLabel = document.createElement("span");
+      stepLabel.textContent = `step ${entry.step}`;
+      head.appendChild(stepLabel);
+
+      if (entry.latency_ms !== undefined && entry.latency_ms !== null && entry.type !== "tool_call") {
+        const lat = document.createElement("span");
+        lat.textContent = `${entry.latency_ms} ms`;
+        head.appendChild(lat);
+      }
+      if (entry.tool) {
+        const tool = document.createElement("span");
+        tool.textContent = entry.tool;
+        head.appendChild(tool);
+      }
+      li.appendChild(head);
+
+      const body = document.createElement("div");
+      body.className = "t-body";
+
+      if (entry.type === "thought" || entry.type === "final") {
+        body.textContent = entry.text || "";
+        if (entry.type === "final") body.classList.add("dim");
+      } else if (entry.type === "tool_call") {
+        body.textContent = "arguments:";
+        const pre = document.createElement("pre");
+        pre.textContent = JSON.stringify(entry.args ?? {}, null, 2);
+        body.appendChild(pre);
+      } else if (entry.type === "tool_output") {
+        const pre = document.createElement("pre");
+        const output = typeof entry.output === "string" ? entry.output : JSON.stringify(entry.output, null, 2);
+        pre.textContent = output;
+        if (entry.ok === false) pre.style.color = "var(--red)";
+        body.appendChild(pre);
+      } else if (entry.type === "token_usage") {
+        body.classList.add("dim");
+        body.textContent = `prompt ${fmt(entry.prompt_tokens)} · output ${fmt(entry.output_tokens)} · ${entry.latency_ms} ms`;
+      }
+      li.appendChild(body);
+      traceEl.appendChild(li);
+    }
+  }
+
+  function renderBrief(brief) {
+    briefEl.innerHTML = renderMarkdown(brief);
+  }
+
+  function showSkeleton() {
+    briefEl.innerHTML = Array.from({ length: 6 }, (_, i) =>
+      `<div class="skeleton" style="width:${[92, 100, 84, 96, 72, 60][i]}%"></div>`
+    ).join("");
+  }
+
+  document.querySelectorAll(".segmented button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      mode = btn.dataset.mode;
+      document.querySelectorAll(".segmented button").forEach((b) => b.classList.toggle("active", b === btn));
+      modePill.textContent = mode;
+      briefHeading.textContent = mode === "business" ? "Executive brief" : "Clinical summary";
+    });
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+
+    const query = queryInput.value.trim();
+    if (query.length < 2) {
+      setStatus("Enter a topic with at least 2 characters.", { error: true });
+      return;
+    }
+
+    busy = true;
+    lastQuery = query;
+    runBtn.disabled = true;
+    runBtn.textContent = "Running…";
+    setStatus("Searching PubMed and drafting the brief — this usually takes 10–25 seconds.", { spinner: true });
+    traceEl.innerHTML = '<li class="empty">Waiting for the first model step…</li>';
+    traceCount.textContent = "0 steps";
+    showSkeleton();
+    runMeta.classList.add("hidden");
+    fbResult.textContent = "";
+    fbResult.className = "fb-note";
+    rating = null;
+    fbButtons.forEach((b) => b.classList.remove("active"));
+    fbSave.disabled = true;
+
+    try {
+      const response = await fetch("/api/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, mode }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.detail || `Request failed (HTTP ${response.status}).`);
+      }
+
+      renderTrace(data.trace);
+      renderBrief(data.brief);
+      modePill.textContent = mode;
+      briefHeading.textContent = mode === "business" ? "Executive brief" : "Clinical summary";
+      statTokens.textContent = `tokens: ${fmt(data.tokens)}`;
+      statLatency.textContent = `latency: ${(Number(data.latency_ms) / 1000).toFixed(1)} s`;
+      const steps = new Set((data.trace || []).map((e) => e.step)).size;
+      statSteps.textContent = `steps: ${steps} / 5`;
+      runMeta.classList.remove("hidden");
+      setStatus(`Brief ready for “${query}”. Feedback below tunes future runs.`);
+    } catch (error) {
+      traceEl.innerHTML = '<li class="empty">No trace — the run did not start.</li>';
+      traceCount.textContent = "0 steps";
+      briefEl.innerHTML = `<p class="empty" style="color: var(--red);">${escapeHtml(error.message)}</p>`;
+      setStatus(error.message, { error: true });
+    } finally {
+      busy = false;
+      runBtn.disabled = false;
+      runBtn.textContent = "Run agent";
+    }
+  });
+
+  fbButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      rating = btn.dataset.rating;
+      fbButtons.forEach((b) => b.classList.toggle("active", b === btn));
+      fbSave.disabled = false;
+      fbResult.textContent = "";
+      fbResult.className = "fb-note";
+    });
+  });
+
+  fbSave.addEventListener("click", async () => {
+    if (!rating) {
+      fbResult.textContent = "Choose Accurate or Flag an issue first.";
+      fbResult.className = "fb-note err";
+      return;
+    }
+    fbSave.disabled = true;
+    fbSave.textContent = "Saving…";
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: lastQuery || "general",
+          rating,
+          note: fbText.value.trim(),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Could not save feedback.");
+      fbResult.textContent = "Saved — future runs will use this.";
+      fbResult.className = "fb-note ok";
+      fbNote.textContent = "Memory updated.";
+      fbText.value = "";
+      rating = null;
+      fbButtons.forEach((b) => b.classList.remove("active"));
+    } catch (error) {
+      fbResult.textContent = error.message;
+      fbResult.className = "fb-note err";
+      fbSave.disabled = false;
+    } finally {
+      fbSave.textContent = "Save feedback";
+    }
+  });
+})();
+</script>
+</body>
+</html>
