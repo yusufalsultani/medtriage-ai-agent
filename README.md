@@ -114,18 +114,6 @@ requirements.txt     fastapi uvicorn google-genai httpx pydantic python-dotenv
 DEVLOG.md            Edge-case log: what broke and how it was handled
 ```
 
-## Design decisions worth defending in an interview
-
-- **Why disable automatic function calling?** The SDK *can* execute Python for you, but then the
-  control flow is invisible. Disabling it makes `while step < MAX_STEPS` the only source of truth,
-  which is what allows the UI trace and the step-budget enforcement.
-- **Why a step cap?** A ReAct loop can ping-pong tools forever. At `max_steps = 5` the agent gets one
-  final forced answer pass with tools removed, so it always returns something usable.
-- **Why is `verify_citations` not an LLM call?** Grounding checks should be cheap, deterministic and
-  auditable. It is a guardrail *around* the model, not another model.
-- **Why content truncation at 1,500 chars?** Three abstracts ≈ 4.5k chars; truncating keeps the
-  context predictable and prevents one 10k-char review from crowding out the system prompt.
-
 ## Limitations
 
 - `verify_citations` is heuristic: it checks numbers and vocabulary overlap, not semantic entailment.
